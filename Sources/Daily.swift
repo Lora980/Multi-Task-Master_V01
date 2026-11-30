@@ -36,6 +36,7 @@ struct DailyEditor: View {
     var projects: [Project]
     var data: Records
     var day: String
+    var panelMotion: Namespace.ID
     var onSave: ([DailyDraft]) -> Void
     var onCancel: () -> Void
     @State private var drafts: [DailyDraft] = []
@@ -67,6 +68,7 @@ struct DailyEditor: View {
                     .padding(8).frame(maxWidth: .infinity, alignment: .leading).panel()
                 }
             }.padding(14).panel(Palette.violet)
+                .matchedGeometryEffect(id: "today-plan", in: panelMotion)
 
             if !drafts.isEmpty {
                 Text(mode == .plan ? "Save your hours and target outcomes for today."

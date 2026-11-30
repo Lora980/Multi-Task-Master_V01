@@ -57,6 +57,7 @@ struct RootView: View {
     @State private var deleteCandidate: Project?
     @State private var workingDate = Date()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var homeMotion
 
     private var active: [Project] { library.data.projects.filter { !$0.archived } }
     private var day: String { dayKey(workingDate) }
@@ -134,6 +135,7 @@ struct RootView: View {
                    color: Palette.yellow, art: .coffee)
             if let mode {
                 DailyEditor(mode: mode, projects: active, data: library.data, day: day,
+                            panelMotion: homeMotion,
                             onSave: { saveDaily($0, mode: mode) }, onCancel: { animate { self.mode = nil } })
                     .id(mode)
                     .transition(.opacity)
@@ -153,6 +155,7 @@ struct RootView: View {
                     Text("\(planned.filter(\.met).count) of \(planned.count) planned outcomes met")
                         .foregroundStyle(Palette.muted)
                 }.padding(14).frame(maxWidth: .infinity, alignment: .leading).panel(Palette.violet)
+                    .matchedGeometryEffect(id: "today-plan", in: homeMotion)
                 Text("Active tasks").font(.headline)
                 if active.isEmpty {
                     VStack(alignment: .leading, spacing: 12) {
