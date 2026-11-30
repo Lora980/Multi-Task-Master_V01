@@ -1,16 +1,34 @@
 # Multi Task Master
 
-Multi Task Master is a planned macOS desktop app that helps you organize tasks, track progress, manage your workload, and stay on top of deadlines.
+Multi Task Master is a native macOS app for organizing projects, tracking progress, and comparing the work you planned with the work you logged.
 
-## First release
+- **Home** shows active tasks, effort estimates, deadlines, and milestones. Expand a task to edit it, delete it, or archive it when complete.
+- **Plan Today** sets hours and a target percentage or milestone. **Check In** records actual hours, completion, and milestone status in place on Home.
+- **Add Task** captures dates, estimated effort, ordered milestones, color, and urgency.
+- **Analytics** shows logged hours, the monthly goal calendar, and an archive of completed projects.
 
-- **Home** shows active tasks, progress percentages, estimated effort, and deadlines. Expand a task to see its description and milestones or to edit, archive, or delete it.
-- **Daily planning and check-in** lets you set planned hours and an outcome for each task, then record actual hours and progress. Daily goals are met when the planned outcomes are achieved.
-- **Add Task** captures dates, estimated hours, milestones, a task color, and one of three urgency levels: Leisure, Normal, or Critical.
-- **Analytics** shows logged work time, completed projects, and a monthly calendar with daily plan and check-in status.
+## Build and run
 
-The first release is designed for one person and stores data locally.
+Requires macOS 14 or later and Swift 6 (Xcode or the Apple Command Line Tools).
 
-## Product requirements
+```sh
+./scripts/package-macos.sh
+open "dist/Multi Task Master.app"
+```
 
-[Download the Word PRD](docs/Multi-Task-Master-PRD.docx) for the complete workflows, calendar rules, and release acceptance criteria.
+To try the sample workflow or run the smoke check:
+
+```sh
+"dist/Multi Task Master.app/Contents/MacOS/MultiTaskMaster" --demo
+"dist/Multi Task Master.app/Contents/MacOS/MultiTaskMaster" --self-test
+```
+
+The regular app starts with an empty library. Its records are stored locally in `~/Library/Application Support/MultiTaskMaster/tasks.json`. Demo mode opens a sample library in an isolated temporary folder.
+
+The packaging script also produces an ad-hoc signed ZIP under `dist/` for the Mac architecture that built it. The archive is intended for local testing. SwiftPM users can also run `swift run MultiTaskMaster` with a matching SwiftPM toolchain.
+
+## Design and requirements
+
+- [Figma high-fidelity design](https://www.figma.com/design/wytm0ZqPggCihfpBxEcXbW/Multi-Task-Manger?node-id=9-163)
+- [Clickable prototype](https://www.figma.com/proto/wytm0ZqPggCihfpBxEcXbW/Multi-Task-Manger?node-id=16-917&starting-point-node-id=16-917)
+- [Product requirements (Word)](docs/Multi-Task-Master-PRD.docx)
