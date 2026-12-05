@@ -17,6 +17,14 @@ func verifyWorkflow() throws {
         records.projects.append(project)
         records.updateEntry(project.id, on: day) { $0.plan = Plan(hours: 2, outcome: .percentage(60)) }
     }, "Create task and plan")
+    var unplanned = Project()
+    unplanned.name = "Unplanned task"
+    let planningCards = DailyDraft.planning([project, unplanned], in: library.data, on: day)
+    try verify(planningCards.map(\.id) == [project.id, unplanned.id], "Show both planned and unplanned task cards")
+    try verify(planningCards.filter(\.hasPlanInput).map(\.id) == [project.id], "Skip untouched planning cards")
+    var blankCard = planningCards[1]
+    blankCard.percent = "60"
+    try verify(blankCard.hasPlanInput, "Validate partially entered plans")
     try verify(projectedTarget(library.data.entry(project.id, on: day)) == 60, "Show planned extension")
     try verify(library.save {
         $0.checkIn(CheckIn(hours: 1, progress: 50, milestones: []), projectID: project.id, on: day, now: now)

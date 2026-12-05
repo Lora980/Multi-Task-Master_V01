@@ -15,6 +15,20 @@ struct DailyDraft: Identifiable {
     var targetMilestone: UUID?
     var milestones: Set<UUID>
 
+    var hasPlanInput: Bool {
+        targetMilestone != nil || [hourText, percent].contains {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
+
+    static func planning(_ projects: [Project], in data: Records, on day: String) -> [Self] {
+        projects.compactMap { project in
+            let entry = data.entry(project.id, on: day)
+            guard !project.archived, project.progress < 100 || entry?.plan != nil else { return nil }
+            return Self(project: project, entry: entry, mode: .plan)
+        }
+    }
+
     init(project: Project, entry: DailyEntry?, mode: DailyMode) {
         self.project = project
         original = entry
@@ -51,14 +65,14 @@ struct DailyEditor: View {
                     Text(hours(plannedHours) + " planned").fontWeight(.semibold)
                 }
                 if drafts.isEmpty {
-                    Text(mode == .plan ? "Choose a task to plan your day." : "Choose a task to log work.")
+                    Text(mode == .plan ? "No tasks available to plan today." : "Choose a task to log work.")
                         .foregroundStyle(Palette.muted)
                 }
                 ForEach($drafts) { $draft in
                     entryCard($draft)
                 }
-                if !remaining.isEmpty {
-                    Menu(mode == .plan ? "+ Plan another task" : "+ Log work on an unplanned task") {
+                if mode == .checkIn && !remaining.isEmpty {
+                    Menu("+ Log work on an unplanned task") {
                         ForEach(remaining) { project in
                             Button(project.name) {
                                 drafts.append(DailyDraft(project: project, entry: data.entry(project.id, on: day), mode: mode))
@@ -80,14 +94,18 @@ struct DailyEditor: View {
                 Button("Cancel", action: onCancel).buttonStyle(PopButton()).keyboardShortcut(.cancelAction)
                 Button(mode == .plan ? "Save plan" : "Save check-in", action: submit)
                     .buttonStyle(PopButton(primary: true))
-                    .disabled(drafts.isEmpty && (mode == .checkIn || !data.entries.contains { $0.day == day && $0.plan != nil && projects.map(\.id).contains($0.projectID) }))
+                    .disabled(mode == .plan ? !drafts.contains { $0.hasPlanInput || $0.original?.plan != nil } : drafts.isEmpty)
             }
         }
         .textFieldStyle(.plain)
         .onAppear {
+            if mode == .plan {
+                drafts = DailyDraft.planning(projects, in: data, on: day)
+                return
+            }
             drafts = projects.compactMap { project in
                 guard let item = data.entry(project.id, on: day),
-                      item.plan != nil || (mode == .checkIn && item.checkIn != nil)
+                      item.plan != nil || item.checkIn != nil
                 else { return nil }
                 return DailyDraft(project: project, entry: item, mode: mode)
             }
@@ -100,9 +118,7 @@ struct DailyEditor: View {
     }
 
     private var remaining: [Project] {
-        projects.filter { project in
-            (mode == .checkIn || project.progress < 100) && !drafts.contains { $0.id == project.id }
-        }
+        projects.filter { project in !drafts.contains { $0.id == project.id } }
     }
 
     private func entryCard(_ draft: Binding<DailyDraft>) -> some View {
@@ -113,13 +129,23 @@ struct DailyEditor: View {
                 Text(project.name).font(.system(size: 17, weight: .semibold))
                 Spacer()
                 Text("\(project.progress)% saved").fontWeight(.semibold)
-                if mode == .plan {
-                    Button("Remove plan", systemImage: "xmark") { drafts.removeAll { $0.id == project.id } }
-                        .labelStyle(.iconOnly)
+                if mode == .plan && value.hasPlanInput {
+                    Button("Clear plan", systemImage: "xmark") {
+                        draft.wrappedValue.hourText = ""
+                        draft.wrappedValue.percent = ""
+                        draft.wrappedValue.targetMilestone = nil
+                        issues[project.id] = nil
+                    }
+                    .labelStyle(.iconOnly)
+                    .help("Clear planned hours and target")
                 }
             }
-            Track(actual: project.progress, target: projectedTarget(value.original), color: taskColor(project))
-            if let plan = value.original?.plan {
+            Track(actual: project.progress,
+                  target: mode == .plan && value.targetMilestone == nil
+                    ? Int(value.percent).flatMap { (0...100).contains($0) ? $0 : nil }
+                    : projectedTarget(mode == .checkIn ? value.original : nil),
+                  color: taskColor(project))
+            if mode == .checkIn, let plan = value.original?.plan {
                 Text("Planned today: \(hours(plan.hours)) · Target: \(targetLabel(plan, for: project))")
                     .font(.caption).foregroundStyle(Palette.muted)
             }
@@ -168,7 +194,7 @@ struct DailyEditor: View {
 
     private func submit() {
         issues = [:]
-        let selected = mode == .plan ? drafts : drafts.filter { draft in
+        let selected = mode == .plan ? drafts.filter(\.hasPlanInput) : drafts.filter { draft in
             !draft.hourText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 || draft.original?.checkIn != nil
                 || draft.percent != String(draft.project.progress)
